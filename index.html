@@ -2,6 +2,7 @@
 <html lang="en" data-theme="dark">
 <head>
 <meta charset="utf-8" />
+<script>try { const t = localStorage.getItem('ap-theme'); if (t === 'light' || t === 'dark') document.documentElement.dataset.theme = t; } catch (e) {}</script>
 <meta name="viewport" content="width=device-width, initial-scale=1" />
 <title>Arpit Patel — Python Backend Developer</title>
 <link rel="preconnect" href="https://fonts.googleapis.com" />
@@ -92,6 +93,17 @@
   .cracks { position:fixed; inset:0; z-index:10; pointer-events:none; }
   .cracks line { stroke-linecap:round; }
   .dust { position:fixed; width:3px; height:3px; border-radius:1px; z-index:11; pointer-events:none; will-change:transform, opacity; }
+  /* corrosion overlay: the old page lives on a fixed sheet above the new one and is eaten away via the poison mask */
+  .spread-sheet { position:fixed; left:0; top:0; z-index:9; pointer-events:none; -webkit-mask:url(#poisonMask); mask:url(#poisonMask); }
+  .spread-svg { position:fixed; inset:0; z-index:10; pointer-events:none; overflow:visible; }
+  .spread-canvas { position:fixed; inset:0; z-index:10; pointer-events:none; }
+  /* scorch halo just outside the corroding edge; lives inside the old sheet so it is masked with it */
+  .scorch { position:absolute; inset:0; z-index:4; pointer-events:none; filter:url(#poison); }
+  .scorch.on-paper { mix-blend-mode:multiply;
+    background: radial-gradient(circle at var(--ox) var(--oy), rgba(60,30,10,0) calc(var(--r) - 2px), rgba(60,30,10,.45) calc(var(--r) + 6px), rgba(60,30,10,.2) calc(var(--r) + 18px), rgba(60,30,10,0) calc(var(--r) + 36px)); }
+  .scorch.on-ink {
+    background: radial-gradient(circle at var(--ox) var(--oy), rgba(70,95,85,0) calc(var(--r) - 2px), rgba(70,95,85,.45) calc(var(--r) + 6px), rgba(70,95,85,.2) calc(var(--r) + 18px), rgba(70,95,85,0) calc(var(--r) + 36px)); }
+  .spread-sheet { transition: opacity .25s; }
   .ripline { position:fixed; inset:0; z-index:10; pointer-events:none; overflow:visible; }
   @media (max-width: 900px) { #page { grid-template-columns:1fr; grid-template-rows: 1fr 1fr; } .copy { padding: 18vh 6vw 0; } }
 </style>
@@ -146,6 +158,7 @@
 import { createAvatar } from './avatar/avatar.js';
 
 const root = document.documentElement;
+document.getElementById('tearLabel').textContent = root.dataset.theme === 'dark' ? 'corrode to light' : 'corrode to dark';
 const moodEl = document.getElementById('mood');
 const av = createAvatar(document.getElementById('avatar'), {
   modelUrl: './avatar/assets/AvatarSample_C.vrm', theme: root.dataset.theme, anchorX: 0.76,
@@ -368,10 +381,11 @@ async function tear(ev) {
   let runnerHandlesAvatar = false;
   const switchTheme = () => {
     root.dataset.theme = to; if (!runnerHandlesAvatar) av.setTheme(to);
+    try { localStorage.setItem('ap-theme', to); } catch (e) {}
     document.getElementById('tearLabel').textContent = to === 'dark' ? 'corrode to light' : 'corrode to dark';
     diffLabel(from, to);
   };
-  const lowEnd = matchMedia('(pointer: coarse)').matches || innerWidth < 900 || (navigator.hardwareConcurrency || 8) <= 4;
+  const lowEnd = (matchMedia('(pointer: coarse)').matches && innerWidth < 900) || (navigator.hardwareConcurrency || 8) <= 2;
   if (reduceMotion.matches || lowEnd) {       // accessibility / device fallback: plain 300 ms crossfade
     root.style.transition = 'background .3s'; document.body.style.transition = 'background .3s, color .3s';
     switchTheme(); setTimeout(() => { tearing = false; }, 320); return;
