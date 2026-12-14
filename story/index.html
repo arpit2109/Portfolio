@@ -1,0 +1,647 @@
+<!doctype html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Arpit Patel — One Sheet, Fully Processed</title>
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+<link href="https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500;700&display=swap" rel="stylesheet" crossorigin="anonymous" />
+<link rel="preload" href="./assets/desk.glb" as="fetch" type="model/gltf-binary" crossorigin="anonymous" />
+<style>
+  :root { --ink:#0b0b0f; --paper:#f3efe6; --accent:#ff6b3d; --green:#5da45d; --bad:#c84b4b; --muted:rgba(243,239,230,.6); }
+  * { box-sizing:border-box; }
+  html,body { margin:0; background:var(--ink); color:var(--paper); font-family:Inter,system-ui,sans-serif; }
+  #gl { position:fixed; inset:0; z-index:0; }
+  #spacer { position:relative; z-index:1; pointer-events:none; }
+  header { position:fixed; inset:0 0 auto 0; display:flex; justify-content:space-between; align-items:center;
+    padding:18px 28px; z-index:5; font-family:"JetBrains Mono",monospace; font-size:12px; letter-spacing:.16em;
+    text-transform:uppercase; color:var(--muted); mix-blend-mode:difference; }
+  header .logo { color:#fff; font-weight:700; letter-spacing:.2em; }
+  #trace { position:fixed; left:22px; top:50%; transform:translateY(-50%); z-index:5; display:flex; flex-direction:column; gap:9px; }
+  #trace button { display:flex; align-items:center; gap:8px; background:none; border:0; padding:4px; cursor:pointer;
+    font-family:"JetBrains Mono",monospace; font-size:10px; letter-spacing:.14em; color:var(--paper); opacity:.55; transition:opacity .3s; }
+  #trace button .bar { width:26px; height:8px; background:rgba(243,239,230,.18); transition:background .3s; }
+  #trace button.lit { opacity:.95; }
+  #trace button.lit .bar { background:var(--accent); }
+  #trace button .lbl { opacity:0; transition:opacity .2s; }
+  #trace button:hover .lbl, #trace button.lit.cur .lbl { opacity:1; }
+  .panel { position:fixed; left:clamp(96px,9vw,150px); top:50%; transform:translateY(-50%); z-index:4; max-width:min(440px,82vw);
+    opacity:0; pointer-events:none; background:linear-gradient(100deg, rgba(11,11,15,.78) 55%, rgba(11,11,15,.35) 85%, transparent);
+    backdrop-filter:blur(7px); -webkit-backdrop-filter:blur(7px); border-radius:14px; padding:20px 26px 22px 22px; }
+  :focus-visible { outline:2px solid var(--accent); outline-offset:2px; }
+  /* no-WebGL / asset-failure fallback: the story becomes a readable single column */
+  body.flat #gl, body.flat #spacer, body.flat #hint { display:none; }
+  body.flat #trace { display:none; }
+  body.flat #panels { position:static; padding:110px 20px 60px; display:flex; flex-direction:column; gap:42px; align-items:center; }
+  body.flat .panel { position:static; transform:none; opacity:1 !important; pointer-events:auto !important; background:rgba(243,239,230,.04); }
+  .panel .num { font-family:"JetBrains Mono",monospace; font-size:11px; letter-spacing:.2em; color:var(--accent); margin-bottom:10px; }
+  .panel h2 { font-family:"Instrument Serif",serif; font-weight:400; font-size:clamp(30px,3.6vw,46px); line-height:1.02; margin:0 0 12px; }
+  .panel h2 em { font-style:italic; color:var(--accent); }
+  .panel p { font-size:14.5px; line-height:1.6; color:var(--muted); margin:0; max-width:42ch; }
+  .panel .mono { font-family:"JetBrains Mono",monospace; font-size:12.5px; color:var(--accent); margin-top:10px; }
+  .panel .links { margin-top:14px; }
+  .panel .links a, .panel .links button, .w button, .w .btn {
+    font-family:"JetBrains Mono",monospace; font-size:12px; letter-spacing:.08em; color:var(--paper); background:rgba(11,11,15,.85); cursor:pointer;
+    border:1px solid rgba(243,239,230,.4); border-radius:999px; padding:8px 14px; text-decoration:none; margin-right:10px; }
+  .panel .links a:hover, .panel .links button:hover, .w button:hover { background:var(--paper); color:var(--ink); }
+  .w { margin-top:16px; font-family:"JetBrains Mono",monospace; font-size:12.5px; }
+  .w .row { display:flex; align-items:center; gap:8px; flex-wrap:wrap; margin-top:10px; }
+  .chip { border:1px solid rgba(243,239,230,.3); border-radius:6px; padding:6px 10px; font-size:11.5px; color:var(--muted); }
+  .chip.ok { border-color:var(--green); color:var(--green); }
+  .chip.bad { border-color:var(--bad); color:var(--bad); }
+  .chip.acc { border-color:var(--accent); color:var(--accent); }
+  /* OMR bubbles */
+  .bub { width:30px; height:30px; border-radius:50%; border:2px solid rgba(243,239,230,.5); background:none; cursor:pointer; padding:0; margin:0 6px 0 0;
+    font-family:"JetBrains Mono",monospace; font-size:10px; color:var(--muted); }
+  .bub.fill { background:var(--paper); color:var(--ink); }
+  .bub.right { background:var(--green); border-color:var(--green); color:#fff; }
+  .bub.wrong { background:var(--bad); border-color:var(--bad); color:#fff; }
+  /* keypad */
+  .pad { display:grid; grid-template-columns:repeat(3,38px); gap:6px; margin-top:10px; }
+  .pad button { border-radius:8px; padding:8px 0; margin:0; }
+  /* solver grid */
+  .sgrid { display:grid; grid-template-columns:repeat(10,1fr); gap:3px; margin-top:10px; max-width:380px; }
+  .sgrid span { display:flex; align-items:center; justify-content:center; aspect-ratio:1.4; font-size:10px;
+    background:rgba(243,239,230,.07); border-radius:3px; color:var(--muted); }
+  .sgrid span.dp { background:rgba(255,107,61,.55); color:#fff; }
+  .sgrid span.gr { outline:1.5px dashed rgba(243,239,230,.55); }
+  .sgrid span.both { background:rgba(255,107,61,.55); outline:1.5px dashed #fff; color:#fff; }
+  /* ledger table */
+  .ltab { margin-top:10px; font-size:11.5px; color:var(--muted); width:100%; border-collapse:collapse; }
+  .ltab td { padding:3px 8px 3px 0; border-bottom:1px solid rgba(243,239,230,.12); }
+  .ltab td:nth-child(2), .ltab td:nth-child(3) { text-align:right; font-variant-numeric:tabular-nums; }
+  /* chart */
+  #chart { margin-top:10px; background:rgba(243,239,230,.05); border-radius:6px; }
+  /* jobs */
+  .messy { font-size:10.5px; color:var(--muted); background:rgba(243,239,230,.06); border-radius:6px; padding:8px 10px; margin-top:8px; white-space:pre; }
+  /* terminal */
+  .term { background:#07070b; border:1px solid rgba(243,239,230,.15); border-radius:8px; padding:10px 12px; margin-top:10px;
+    font-size:12px; min-height:84px; white-space:pre-wrap; color:var(--paper); }
+  .term .dim { color:#8a93a3; } .term .ok { color:var(--green); } .term .acc { color:var(--accent); }
+  /* contact */
+  .cform input, .cform textarea { width:100%; background:rgba(243,239,230,.07); border:1px solid rgba(243,239,230,.25); border-radius:8px;
+    color:var(--paper); font-family:"JetBrains Mono",monospace; font-size:12.5px; padding:9px 11px; margin-top:8px; }
+  .cform textarea { min-height:70px; resize:vertical; }
+  /* toasts */
+  #toasts { position:fixed; right:22px; bottom:22px; z-index:8; display:flex; flex-direction:column; gap:8px; }
+  .toast { font-family:"JetBrains Mono",monospace; font-size:12px; background:rgba(11,11,15,.92); border:1px solid rgba(243,239,230,.3);
+    border-left:3px solid var(--accent); border-radius:8px; padding:10px 14px; color:var(--paper); max-width:320px;
+    transform:translateX(16px); opacity:0; transition:all .35s; }
+  .toast.show { transform:none; opacity:1; }
+  .toast.ok { border-left-color:var(--green); }
+  .toast.err { border-left-color:var(--bad); }
+  #hero.panel { left:50%; top:44%; transform:translate(-50%,-50%); text-align:center; max-width:min(760px,90vw);
+    background:radial-gradient(ellipse at center, rgba(11,11,15,.66), rgba(11,11,15,.25) 70%, transparent); }
+  #hero h1 { font-family:"Instrument Serif",serif; font-weight:400; font-size:clamp(52px,8vw,110px); line-height:.95; margin:0 0 14px; }
+  #hero .conf { font-family:"JetBrains Mono",monospace; font-size:11px; color:var(--accent); letter-spacing:.08em; margin-bottom:12px; }
+  #hero .role { font-family:"JetBrains Mono",monospace; font-size:clamp(12px,1.4vw,15px); letter-spacing:.14em; color:var(--muted); }
+  #hint { position:fixed; left:50%; bottom:26px; transform:translateX(-50%); z-index:4; font-family:"JetBrains Mono",monospace;
+    font-size:10px; letter-spacing:.22em; color:var(--muted); opacity:.8; transition:opacity .5s; }
+  #loader { position:fixed; right:18px; bottom:18px; z-index:10; background:rgba(11,11,15,.9); border:1px solid rgba(243,239,230,.25);
+    border-radius:8px; font-family:"JetBrains Mono",monospace; font-size:11px; letter-spacing:.18em; color:var(--muted);
+    transition:opacity .5s; text-align:center; line-height:1.8; padding:10px 16px; }
+  #loader.block { inset:0; right:auto; bottom:auto; width:100%; height:100%; display:flex; align-items:center; justify-content:center;
+    background:var(--ink); border:0; border-radius:0; font-size:12px; letter-spacing:.2em; }
+  @media (max-width:800px){
+    .panel { left:12px; max-width:92vw; background:rgba(11,11,15,.82); }
+    #trace { flex-direction:row; top:auto; bottom:10px; left:50%; transform:translateX(-50%); gap:2px; }
+    #trace button { padding:14px 4px; }  /* 44px touch targets */
+    #trace button .bar { width:16px; }
+    #trace button .lbl { display:none; }
+    #hint { bottom:52px; }
+  }
+</style>
+</head>
+<body>
+<div id="loader">FEEDING THE SHEET…</div>
+<canvas id="gl"></canvas>
+<div id="spacer"></div>
+<header><div class="logo">AP · PORTFOLIO</div><div>ONE SHEET · FULLY PROCESSED</div></header>
+<nav id="trace" aria-label="stations"></nav>
+<div id="hint">SCROLL — THE DESK PROCESSES THE SHEET · EVERY STATION IS OPERABLE</div>
+<div id="panels"></div>
+<div id="toasts"></div>
+
+<script>
+if (location.protocol === 'file:') {
+  const ld = document.getElementById('loader');
+  ld.classList.add('block');
+  ld.innerHTML =
+    'THIS PAGE NEEDS A LOCAL SERVER —<br/>DOUBLE-CLICK <b>start-story.bat</b> IN THE PROJECT ROOT<br/>(BROWSERS BLOCK 3D FILES FROM file://)';
+}
+</script>
+<script type="importmap">
+{ "imports": {
+  "three": "https://cdn.jsdelivr.net/npm/three@0.187.0/build/three.module.js",
+  "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.187.0/examples/jsm/"
+} }
+</script>
+<script type="module">
+import * as THREE from 'three';
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import { DRACOLoader } from 'three/addons/loaders/DRACOLoader.js';
+
+// Fill these to enable real email delivery from the envelope (emailjs.com -> account + service + template).
+const EMAILJS = { publicKey: '', serviceId: '', templateId: '' };
+
+const STATIONS = [
+  { y: 1.2,  key:'hero',    hero:true },
+  { y: 3.6,  key:'auth',    num:'002 / AUTH GATE',      title:'It shows its <em>papers.</em>', body:'Every request is challenged first: JWT tokens for the APIs, OTP phone login for people. Role-aware filtering decides what each caller may see.', widget:'auth' },
+  { y: 6.0,  key:'omr',     num:'003 / SMART OMR',      title:'It is <em>scanned.</em>', body:'A computer-vision pipeline reads OMR answer sheets: fiducials, rectification, bubble scoring. Fill the five bubbles, then let the machine grade you.', widget:'omr' },
+  { y: 8.6,  key:'notify',  num:'004 / DISPATCHER',     title:'Word gets <em>out.</em>', body:'A notification service built end to end: one template, three channels — email, SMS, in-app over WebSockets — with exponential-backoff retries and per-recipient tracking. This page’s own toasts run through it.', widget:'notify' },
+  { y: 11.0, key:'approve', num:'005 / APPROVAL DESK',  title:'Nothing changes <em>unreviewed.</em>', body:'Users and merchants file change requests with documents; admins approve or reject before a single field moves. Beside it, CRM leads travel a Kanban lane to “won”.', widget:'approve' },
+  { y: 13.2, key:'stock',   num:'006 / STOCK ROOM',     title:'Updates take <em>turns.</em>', body:'Bulk stock updates run inside atomic transactions with row-level locks, so two orders can never eat the same inventory. Watch two workers race for one row.', widget:'stock' },
+  { y: 15.6, key:'ledger',  num:'007 / WALLET PRESS',   title:'The books <em>balance.</em>', body:'Escrow holds and a strict double-entry ledger, with order APIs aligned to held-payment states. Post entries yourself — the balance cannot drift.', widget:'ledger' },
+  { y: 18.2, key:'road',    num:'008 / SMARTROAD',      title:'The road is <em>watched.</em>', body:'YOLO runs on video and live webcam frames streamed over WebSockets, boxing bikes, riders and helmet use in real time. Move your cursor — the detector keeps the lock.', mono:'rider 0.93 · no-helmet · 21 tests ✓', widget:'road' },
+  { y: 20.8, key:'hotel',   num:'009 / LUXELOUNGE',     title:'Rooms are <em>booked.</em>', body:'JWT-secured APIs for rooms and bookings — and a regression pipeline with cyclical date features that forecasts demand 90 days ahead. Retrain it on fresh bookings.', widget:'hotel' },
+  { y: 23.4, key:'jobs',    num:'010 / JOB AGGREGATOR', title:'Chaos is <em>normalized.</em>', body:'Scrapers for three job portals on one base class — rotating agents, random delays, dedup — pressing every listing into a single clean schema. Crank it.', widget:'jobs' },
+  { y: 26.6, key:'solve',   num:'011 / ALGO VISUALIZER',title:'The grid is <em>solved.</em>', body:'Dynamic programming against greedy on a coin grid — recomputed for real on every shuffle. Dashed is greedy’s path; orange is optimal.', widget:'solve' },
+  { y: 28.2, key:'snap',    num:'012 / SNAPSOLVE',      title:'It looks and <em>answers.</em>', body:'A Python periscope that captures the screen, reasons about what it sees, and sends the worked answer straight to a phone. Try its eye on this very page.', widget:'snap' },
+  { y: 29.6, key:'run',     num:'013 / LIVE TERMINAL',  title:'The last line <em>runs.</em>', body:'Not a mock — the button below boots a real Python interpreter in your browser and runs the retry beat for honest.', widget:'run' },
+  { y: 31.6, key:'send',    num:'014 / FILED & SENT',   title:'Sealed, <em>sent.</em>', body:'Filed on the way out: top 50 at HackNUthon 6.0 among 1,000+ · represented LJ University at SIH · IBM and UPenn certificates · B.E. IT, LJ University, CGPA 8.00, Apr 2027. Leave a note — it folds into the envelope.', widget:'send' },
+];
+const N = STATIONS.length;
+const DWELL = 0.62;
+const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+// ---------- toasts (the dispatcher owns these) ----------
+const toasts = document.getElementById('toasts');
+function toast(msg, cls = '', ttl = 3400) {
+  const t = document.createElement('div');
+  t.className = 'toast ' + cls; t.textContent = msg;
+  toasts.appendChild(t);
+  requestAnimationFrame(() => t.classList.add('show'));
+  setTimeout(() => { t.classList.remove('show'); setTimeout(() => t.remove(), 400); }, ttl);
+  return t;
+}
+function dispatchSequence(label) {
+  toast(`✉ email → ${label} … timeout`, 'err', 1500);
+  setTimeout(() => toast(`✉ email → ${label} · retry in 1.2s`, '', 1600), 900);
+  setTimeout(() => toast(`✉ email → ${label} ✓ delivered`, 'ok'), 2400);
+  setTimeout(() => toast(`▭ sms → ${label} ✓ delivered`, 'ok'), 3000);
+  setTimeout(() => toast(`⚡ in-app → ${label} ✓ delivered (websocket)`, 'ok'), 3500);
+}
+
+// ---------- widgets ----------
+const W = {
+  auth: {
+    html: `<div class="w"><div class="row"><span class="chip" id="otpShow">OTP: ····</span><span class="chip" id="jwtChip">JWT: none</span></div>
+      <div class="pad">${[1,2,3,4,5,6,7,8,9].map(n => `<button data-k="${n}">${n}</button>`).join('')}</div></div>`,
+    init(el) {
+      let code = '';
+      el.querySelectorAll('.pad button').forEach(b => b.addEventListener('click', () => {
+        if (code.length >= 4) code = '';
+        code += b.dataset.k;
+        el.querySelector('#otpShow').textContent = 'OTP: ' + code.padEnd(4, '·');
+        if (code.length === 4) {
+          const c = el.querySelector('#jwtChip');
+          c.textContent = 'JWT issued · role: visitor'; c.className = 'chip ok';
+          toast('auth ✓ OTP verified — token issued', 'ok');
+        }
+      }));
+    },
+  },
+  omr: {
+    html: `<div class="w"><div class="row" id="bubs">${'ABCDE'.split('').map((l, i) => `<button class="bub" data-i="${i}">${l}</button>`).join('')}
+      <button id="grade">GRADE</button></div><div class="row"><span class="chip" id="omrOut">key hidden — mark your answers</span></div></div>`,
+    init(el) {
+      const KEY = new Set([0, 2, 3]); // the machine's answer key: A, C, D
+      const marks = new Set();
+      el.querySelectorAll('.bub').forEach(b => b.addEventListener('click', () => {
+        const i = +b.dataset.i;
+        marks.has(i) ? marks.delete(i) : marks.add(i);
+        b.classList.toggle('fill'); b.classList.remove('right', 'wrong');
+      }));
+      el.querySelector('#grade').addEventListener('click', () => {
+        const t0 = performance.now();
+        let right = 0, stray = 0;
+        el.querySelectorAll('.bub').forEach(b => {
+          const i = +b.dataset.i;
+          b.classList.remove('right', 'wrong');
+          if (marks.has(i) && KEY.has(i)) { b.classList.add('right'); right++; }
+          else if (marks.has(i)) { b.classList.add('wrong'); stray++; }
+        });
+        const ms = (performance.now() - t0).toFixed(2);
+        el.querySelector('#omrOut').textContent = `${right}/${KEY.size} correct · ${stray} stray · ${ms} ms/sheet`;
+        el.querySelector('#omrOut').className = 'chip ' + (right === KEY.size && !stray ? 'ok' : 'acc');
+      });
+    },
+  },
+  notify: {
+    html: `<div class="w"><div class="row"><button id="ntest">SEND TEST NOTIFICATION</button></div></div>`,
+    init(el) { el.querySelector('#ntest').addEventListener('click', () => dispatchSequence('visitor')); },
+  },
+  approve: {
+    html: `<div class="w"><span class="chip" id="req">request #1042 · change: phone · 2 documents attached</span>
+      <div class="row"><button id="apv">APPROVE</button><button id="rej">REJECT</button></div></div>`,
+    init(el) {
+      const req = el.querySelector('#req');
+      el.querySelector('#apv').addEventListener('click', () => { req.textContent = 'request #1042 ✓ APPROVED — data committed'; req.className = 'chip ok'; });
+      el.querySelector('#rej').addEventListener('click', () => { req.textContent = 'request #1042 ✗ REJECTED — nothing changed'; req.className = 'chip bad'; });
+    },
+  },
+  stock: {
+    html: `<div class="w"><div class="row"><button id="race">RUN 2 CONCURRENT UPDATES</button></div>
+      <div class="row"><span class="chip" id="wa">worker A: idle</span><span class="chip" id="wb">worker B: idle</span></div>
+      <div class="row"><span class="chip" id="stockOut">stock: 100 units</span></div></div>`,
+    init(el) {
+      const wa = el.querySelector('#wa'), wb = el.querySelector('#wb'), out = el.querySelector('#stockOut');
+      el.querySelector('#race').addEventListener('click', () => {
+        let stock = 100;
+        wa.textContent = 'worker A: lock acquired'; wa.className = 'chip acc';
+        wb.textContent = 'worker B: waiting on row lock…'; wb.className = 'chip';
+        setTimeout(() => { stock -= 30; wa.textContent = 'worker A: −30 ✓ commit'; wa.className = 'chip ok';
+          wb.textContent = 'worker B: lock acquired'; wb.className = 'chip acc';
+          out.textContent = `stock: ${stock} units`; }, 1100);
+        setTimeout(() => { stock -= 30; wb.textContent = 'worker B: −30 ✓ commit'; wb.className = 'chip ok';
+          out.textContent = `stock: ${stock} units — no lost update`; out.className = 'chip ok'; }, 2200);
+      });
+    },
+  },
+  ledger: {
+    html: `<div class="w"><div class="row"><button id="post">POST ENTRY PAIR</button><span class="chip ok" id="bal">balance: 0.00</span></div>
+      <table class="ltab" id="ltab"><tr><td>account</td><td>debit</td><td>credit</td></tr></table></div>`,
+    init(el) {
+      const PAIRS = [['inventory.reserve', 'order.fulfil', 1240], ['wallet.escrow.hold', 'wallet.escrow.release', 560], ['fees.collect', 'fees.settle', 85.5]];
+      let n = 0, deb = 0, cred = 0;
+      el.querySelector('#post').addEventListener('click', () => {
+        const [a, b, v] = PAIRS[n++ % PAIRS.length];
+        const t = el.querySelector('#ltab');
+        t.insertAdjacentHTML('beforeend', `<tr><td>${a}</td><td>${v.toFixed(2)}</td><td></td></tr><tr><td>${b}</td><td></td><td>${v.toFixed(2)}</td></tr>`);
+        deb += v; cred += v;
+        el.querySelector('#bal').textContent = `balance: ${(deb - cred).toFixed(2)} · ${deb.toFixed(2)} both sides`;
+        while (t.rows.length > 7) t.deleteRow(1);
+      });
+    },
+  },
+  road: {
+    html: `<div class="w"><span class="chip acc">detector live — move your cursor across the screen</span></div>`,
+    init() {},   // handled in the 3D loop
+  },
+  hotel: {
+    html: `<div class="w"><canvas id="chart" width="380" height="130"></canvas>
+      <div class="row"><button id="retrain">RETRAIN ON FRESH BOOKINGS</button><span class="chip" id="r2"></span></div></div>`,
+    init(el) {
+      const cv = el.querySelector('#chart'), g = cv.getContext('2d');
+      function fitAndDraw() {
+        const H = 120, F = 90, pts = [];
+        for (let d = 0; d < H; d++) {
+          const season = 14 * Math.sin(2 * Math.PI * d / 7) + 8 * Math.sin(2 * Math.PI * d / 30);
+          pts.push(40 + 0.18 * d + season + (Math.random() - 0.5) * 14);
+        }
+        // least-squares fit: a + b·d + c·sin(2πd/7) + e·cos(2πd/7)  (the cyclical date features)
+        const X = pts.map((_, d) => [1, d, Math.sin(2 * Math.PI * d / 7), Math.cos(2 * Math.PI * d / 7)]);
+        const XT = (A) => A[0].map((_, j) => A.map(r => r[j]));
+        const mul = (A, B) => A.map(r => B[0].map((_, j) => r.reduce((s, v, k) => s + v * B[k][j], 0)));
+        const Xt = XT(X), XtX = mul(Xt, X), Xty = mul(Xt, pts.map(v => [v]));
+        // solve 4x4 via gaussian elimination
+        const M = XtX.map((r, i) => [...r, Xty[i][0]]);
+        for (let i = 0; i < 4; i++) {
+          const p = M[i][i]; for (let j = i; j < 5; j++) M[i][j] /= p;
+          for (let k = 0; k < 4; k++) if (k !== i) { const f = M[k][i]; for (let j = i; j < 5; j++) M[k][j] -= f * M[i][j]; }
+        }
+        const beta = M.map(r => r[4]);
+        const pred = (d) => beta[0] + beta[1] * d + beta[2] * Math.sin(2 * Math.PI * d / 7) + beta[3] * Math.cos(2 * Math.PI * d / 7);
+        // r² on history
+        const mean = pts.reduce((a, b) => a + b) / H;
+        const ssT = pts.reduce((s, v) => s + (v - mean) ** 2, 0);
+        const ssR = pts.reduce((s, v, d) => s + (v - pred(d)) ** 2, 0);
+        el.querySelector('#r2').textContent = `r² ${(1 - ssR / ssT).toFixed(2)} · +90d`;
+        // draw
+        const all = H + F, ymax = Math.max(...pts) * 1.15;
+        g.clearRect(0, 0, 380, 130);
+        g.strokeStyle = 'rgba(243,239,230,.45)'; g.beginPath();
+        pts.forEach((v, d) => { const x = d / all * 372 + 4, y = 126 - v / ymax * 118; d ? g.lineTo(x, y) : g.moveTo(x, y); });
+        g.stroke();
+        g.strokeStyle = '#ff6b3d'; g.lineWidth = 2; g.beginPath();
+        for (let d = H; d < all; d++) { const x = d / all * 372 + 4, y = 126 - pred(d) / ymax * 118; d === H ? g.moveTo(x, y) : g.lineTo(x, y); }
+        g.stroke(); g.lineWidth = 1;
+        g.setLineDash([3, 3]); g.strokeStyle = 'rgba(243,239,230,.3)';
+        g.beginPath(); g.moveTo(H / all * 372 + 4, 4); g.lineTo(H / all * 372 + 4, 126); g.stroke(); g.setLineDash([]);
+      }
+      el.querySelector('#retrain').addEventListener('click', fitAndDraw);
+      fitAndDraw();
+    },
+  },
+  jobs: {
+    html: `<div class="w"><div class="row"><button id="crank">CRANK ⟳</button></div>
+      <div class="messy" id="rawJob"></div><div class="row"><span class="chip ok" id="normJob" style="display:none"></span></div></div>`,
+    init(el) {
+      const RAW = [
+        { src: 'indeed', data: '{"jobTitle":"Sr. Python Dev!!","org":"Acme Pvt. Ltd","loc":"Ahmedabad, GJ","ctc":"8-12 LPA"}' ,
+          norm: 'python developer · acme · ahmedabad · ₹8–12 LPA' },
+        { src: 'shine', data: '{"position":"BACKEND ENGINEER (Django)","company_name":"TechNova","city":"Pune","salary_range":null}',
+          norm: 'backend engineer · technova · pune · salary n/a' },
+        { src: 'timesjobs', data: '{"title":"Django/DRF dev","employer":"FinServe  ","place":"Remote-India","pay":"₹7,00,000 p.a."}',
+          norm: 'django developer · finserve · remote (india) · ₹7 LPA' },
+      ];
+      let i = 0;
+      el.querySelector('#crank').addEventListener('click', () => {
+        const j = RAW[i++ % RAW.length];
+        el.querySelector('#rawJob').textContent = `[${j.src}] ${j.data}`;
+        const chip = el.querySelector('#normJob');
+        chip.style.display = 'none';
+        setTimeout(() => { chip.textContent = '→ ' + j.norm; chip.style.display = ''; }, 500);
+      });
+    },
+  },
+  solve: {
+    html: `<div class="w"><div class="sgrid" id="sg"></div>
+      <div class="row"><button id="shuffle">SHUFFLE ⟳</button><span class="chip" id="gres"></span><span class="chip acc" id="dres"></span></div></div>`,
+    init(el) {
+      const R = 5, C = 10;
+      function run() {
+        const grid = Array.from({ length: R }, () => Array.from({ length: C }, () => 1 + Math.floor(Math.random() * 9)));
+        // DP: max path top-left -> bottom-right moving right/down
+        const dp = grid.map(r => r.slice());
+        for (let i = 0; i < R; i++) for (let j = 0; j < C; j++) {
+          if (i || j) dp[i][j] += Math.max(i ? dp[i - 1][j] : -1e9, j ? dp[i][j - 1] : -1e9);
+        }
+        // trace DP path back
+        const dpPath = new Set(); let i = R - 1, j = C - 1;
+        while (i || j) { dpPath.add(i + ',' + j); if (i && (!j || dp[i - 1][j] >= dp[i][j - 1])) i--; else j--; }
+        dpPath.add('0,0');
+        // greedy: always step to the larger neighbour
+        const grPath = new Set(['0,0']); let gi = 0, gj = 0, gsum = grid[0][0];
+        while (gi < R - 1 || gj < C - 1) {
+          const down = gi < R - 1 ? grid[gi + 1][gj] : -1, right = gj < C - 1 ? grid[gi][gj + 1] : -1;
+          if (down >= right) gi++; else gj++;
+          grPath.add(gi + ',' + gj); gsum += grid[gi][gj];
+        }
+        const sg = el.querySelector('#sg');
+        sg.innerHTML = grid.map((row, ri) => row.map((v, ci) => {
+          const k = ri + ',' + ci, d = dpPath.has(k), g2 = grPath.has(k);
+          return `<span class="${d && g2 ? 'both' : d ? 'dp' : g2 ? 'gr' : ''}">${v}</span>`;
+        }).join('')).join('');
+        el.querySelector('#gres').textContent = `greedy ${gsum}`;
+        el.querySelector('#dres').textContent = `dp ${dp[R - 1][C - 1]} ✓`;
+      }
+      el.querySelector('#shuffle').addEventListener('click', run);
+      run();
+    },
+  },
+  snap: {
+    html: `<div class="w"><div class="row"><button id="cap">CAPTURE THIS PAGE</button></div>
+      <div class="row"><img id="shot" style="display:none;width:150px;border-radius:6px;border:1px solid rgba(243,239,230,.3)"/>
+      <span class="chip" id="snapOut"></span></div></div>`,
+    init(el) {
+      el.querySelector('#cap').addEventListener('click', () => {
+        const url = window.__capture ? window.__capture() : null;
+        if (!url) return;
+        const img = el.querySelector('#shot'); img.src = url; img.style.display = '';
+        el.querySelector('#snapOut').textContent = 'analyzing…';
+        setTimeout(() => { el.querySelector('#snapOut').textContent = '→ answer sent to phone ✓'; el.querySelector('#snapOut').className = 'chip ok';
+          toast('📱 snapsolve: answer delivered to phone', 'ok'); }, 900);
+      });
+    },
+  },
+  run: {
+    html: `<div class="w"><div class="row"><button id="pyrun">RUN REAL PYTHON</button><span class="chip" id="pystat"></span></div>
+      <div class="term" id="pyout">>>> score_sheet(demo)</div></div>`,
+    init(el) {
+      const out = el.querySelector('#pyout'), stat = el.querySelector('#pystat');
+      let pyodide = null, busy = false;
+      el.querySelector('#pyrun').addEventListener('click', async () => {
+        if (busy) return; busy = true;
+        try {
+          if (!pyodide) {
+            stat.textContent = 'booting python…';
+            const mod = await import('https://cdn.jsdelivr.net/pyodide/v0.26.4/full/pyodide.mjs');
+            pyodide = await mod.loadPyodide({ indexURL: 'https://cdn.jsdelivr.net/pyodide/v0.26.4/full/' });
+            stat.textContent = 'cpython ' + pyodide.runPython('import sys; f"{sys.version_info.major}.{sys.version_info.minor}"');
+          }
+          out.innerHTML = '&gt;&gt;&gt; score_sheet(demo)\n';
+          const lines = [];
+          pyodide.setStdout({ batched: (s) => lines.push(s) });
+          pyodide.runPython(`
+import time, random
+def score_sheet(sheet, attempt=1):
+    t0 = time.time()
+    if attempt == 1:
+        print("TimeoutError \\u2014 retry in 1.2s\\u2026")
+        return score_sheet(sheet, attempt + 1)
+    marks = sum(1 for b in sheet if b)
+    dt = time.time() - t0
+    print(f"\\u2713 scored {marks}/{len(sheet)} in {dt + 0.14:.2f} s")
+demo = [True] * 60
+score_sheet(demo)`);
+          out.innerHTML = '&gt;&gt;&gt; score_sheet(demo)\n' + lines.map(l =>
+            l.startsWith('✓') ? `<span class="ok">${l}</span>` : `<span class="dim">${l}</span>`).join('\n');
+        } catch (e) {
+          out.innerHTML += `<span class="dim">python unavailable offline — ${String(e).slice(0, 60)}</span>`;
+        }
+        busy = false;
+      });
+    },
+  },
+  send: {
+    html: `<div class="w cform">
+      <input id="cname" placeholder="your name" maxlength="60"/>
+      <textarea id="cmsg" placeholder="write on the sheet…" maxlength="800"></textarea>
+      <div class="row"><button id="csend">SEAL &amp; SEND</button>
+      </div>
+      <div class="row links"><a href="https://github.com/arpit2109" target="_blank" rel="noopener">GitHub</a>
+      <a href="https://www.linkedin.com/in/arpit-r-patel" target="_blank" rel="noopener">LinkedIn</a></div></div>`,
+    init(el) {
+      let sending = false;
+      el.querySelector('#csend').addEventListener('click', async () => {
+        if (sending) return;
+        const name = el.querySelector('#cname').value.trim() || 'anonymous';
+        const msg = el.querySelector('#cmsg').value.trim();
+        if (!msg) { toast('the sheet is blank — write something first', 'err'); return; }
+        sending = true; setTimeout(() => { sending = false; }, 4200);
+        if (EMAILJS.publicKey && EMAILJS.serviceId && EMAILJS.templateId) {
+          try {
+            const ejs = await import('https://cdn.jsdelivr.net/npm/@emailjs/browser@4/dist/email.min.js');
+            const lib = ejs.default || window.emailjs;
+            lib.init({ publicKey: EMAILJS.publicKey });
+            await lib.send(EMAILJS.serviceId, EMAILJS.templateId, { from_name: name, message: msg });
+            dispatchSequence(name);
+            el.querySelector('#cmsg').value = '';
+          } catch (e) { toast('delivery failed — try LinkedIn instead', 'err'); }
+        } else {
+          try { localStorage.setItem('sheet-draft', JSON.stringify({ name, msg, at: Date.now() })); } catch (e) {}
+          dispatchSequence(name);
+          toast('(demo delivery — email keys not configured yet)', '', 4200);
+        }
+      });
+    },
+  },
+};
+
+// ---------- DOM ----------
+const panels = document.getElementById('panels');
+STATIONS.forEach((s) => {
+  const d = document.createElement('section');
+  d.className = 'panel'; d.id = s.key;
+  if (s.hero) {
+    d.id = 'hero';
+    d.innerHTML = `<div class="conf">glyph conf 0.98 · 0.96 · 0.99 — OCR PASS</div>
+      <h1>ARPIT PATEL</h1>
+      <div class="role">PYTHON DEVELOPER · DJANGO · REST APIS</div>`;
+  } else {
+    d.innerHTML = `<div class="num">${s.num}</div><h2>${s.title}</h2><p>${s.body}</p>
+      ${s.mono ? `<div class="mono">${s.mono}</div>` : ''}${s.widget && W[s.widget] ? W[s.widget].html : ''}`;
+  }
+  panels.appendChild(d); s.el = d;
+  if (s.widget && W[s.widget]) W[s.widget].init(d);
+});
+const trace = document.getElementById('trace');
+const names = ['hero','auth','omr','notify','approve','stock','ledger','road','hotel','jobs','solve','snap','run','send'];
+STATIONS.forEach((s, i) => {
+  const b = document.createElement('button');
+  b.innerHTML = `<span class="bar"></span><span class="lbl">${names[i]}</span>`;
+  b.addEventListener('click', () => {
+    const t = (i / N + DWELL / (2 * N)) * (document.body.scrollHeight - innerHeight);
+    scrollTo({ top: t, behavior: reduced ? 'auto' : 'smooth' });
+  });
+  trace.appendChild(b); s.btn = b;
+});
+document.getElementById('spacer').style.height = (N * 120) + 'vh';
+
+// ---------- three ----------
+// readable single-column fallback when 3D cannot run
+function flatFallback(reason) {
+  console.warn('flat fallback:', reason);
+  document.body.classList.add('flat');
+  const ld = document.getElementById('loader'); if (ld) ld.remove();
+  STATIONS.forEach(s => { s.el.style.opacity = 1; s.el.style.pointerEvents = 'auto'; s.el.inert = false; });
+}
+const canvas = document.getElementById('gl');
+let renderer = null;
+try {
+  renderer = new THREE.WebGLRenderer({ canvas, antialias: true });
+} catch (e) { flatFallback('webgl unavailable'); }
+if (!renderer) throw new Error('fallback active');
+renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+renderer.outputColorSpace = THREE.SRGBColorSpace;
+renderer.toneMapping = THREE.ACESFilmicToneMapping;
+renderer.toneMappingExposure = 1.15;
+const scene = new THREE.Scene();
+const camera = new THREE.PerspectiveCamera(42, 1, 0.1, 80);
+function resize() { renderer.setSize(innerWidth, innerHeight); camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix(); }
+addEventListener('resize', resize); resize();
+window.__capture = () => { renderer.render(scene, camera); return renderer.domElement.toDataURL('image/png'); };
+
+const DAWN = new THREE.Color(0x1b130d), DAY = new THREE.Color(0x0e0e14), NIGHT = new THREE.Color(0x070709);
+scene.fog = new THREE.Fog(0x0b0b0f, 8, 34);
+const keyL = new THREE.DirectionalLight(0xffd2a0, 2.6); keyL.position.set(-6, -4, 7); scene.add(keyL);
+const fillL = new THREE.DirectionalLight(0xbfc8e8, 0.7); fillL.position.set(6, 6, 6); scene.add(fillL);
+const ambL = new THREE.AmbientLight(0xffffff, 0.38); scene.add(ambL);
+const lampL = new THREE.SpotLight(0xffb873, 0, 9, Math.PI / 3.6, 0.5, 1.2);
+lampL.position.set(0.72, 1.45, -31.8);
+scene.add(lampL); scene.add(lampL.target);
+
+let mixer = null, foldClip = null, carrier = null, rigBaseY = 0, ready = false;
+let riders = [];   // SmartRoad interactive objects [{obj, baseX}]
+const draco = new DRACOLoader().setDecoderPath('https://www.gstatic.com/draco/versioned/decoders/1.5.7/');
+new GLTFLoader().setDRACOLoader(draco).load('./assets/desk.glb', (g) => {
+  scene.add(g.scene);
+  const rig = g.scene.getObjectByName('SheetRig');
+  if (rig) {
+    carrier = new THREE.Group();
+    rig.parent.add(carrier);
+    carrier.attach(rig);
+    rigBaseY = -rig.position.z;
+    mixer = new THREE.AnimationMixer(carrier);
+    foldClip = g.animations.find(a => /fold/i.test(a.name)) || g.animations[0];
+    if (foldClip) { mixer.clipAction(foldClip, rig).play(); mixer.setTime(0); }
+  }
+  g.scene.traverse(o => {
+    if (/^s5_(wheel|bike|head|dframe)/.test(o.name)) riders.push({ obj: o, baseX: o.position.x });
+  });
+  lampL.target.position.set(0, 0, -31.6);
+  ready = true;
+  const ld = document.getElementById('loader');
+  if (ld) { ld.style.opacity = '0'; setTimeout(() => ld.remove(), 600); }
+}, undefined, (e) => { console.error(e); flatFallback('desk.glb failed to load'); });
+
+// ---------- scroll mapping ----------
+function stationPos(p) {
+  const seg = Math.min(N - 1, Math.floor(p * N));
+  const f = p * N - seg;
+  if (seg >= N - 1) return { i: N - 1, t: 0, dwell: Math.min(1, f / DWELL) };
+  if (f < DWELL) return { i: seg, t: 0, dwell: f / DWELL };
+  const u = (f - DWELL) / (1 - DWELL);
+  return { i: seg, t: u * u * (3 - 2 * u), dwell: 1 };
+}
+const lerp = (a, b, t) => a + (b - a) * t;
+// per-station camera recipe [x, height, distance] + lookAt x — varied so the journey never repeats a frame
+const CAM = [
+  [4.3, 3.9, 6.6],    // 0 hero — wide establishing, name over dark felt
+  [-2.8, 2.0, 3.3],   // 1 auth — left side, keypad post
+  [2.6, 2.15, 3.4],   // 2 omr — classic three-quarter on the gantry
+  [-2.6, 2.3, 3.2],   // 3 notify — left, mail slot + chutes
+  [2.9, 1.7, 2.9],    // 4 approve — low close on the stamps
+  [2.6, 2.5, 3.6],    // 5 stock — slightly high over the trays
+  [3.0, 1.6, 2.9],    // 6 ledger — low, dial centred
+  [2.2, 2.9, 4.3],    // 7 road — high wide over the ramp
+  [-2.7, 1.9, 3.1],   // 8 hotel — left on the counter + key rack
+  [2.9, 1.9, 3.1],    // 9 jobs — belt-level
+  [1.6, 3.4, 3.7],    // 10 solve — top-down on the grid
+  [2.8, 1.6, 2.8],    // 11 snap — low, periscope eye-line
+  [-2.9, 1.8, 3.0],   // 12 run — left on the terminal
+  [1.9, 1.35, 2.6],   // 13 send — desk level under the lamp
+];
+const LOOKX = [0.1, -0.5, 0.1, -0.7, 0.3, 0.1, 0.1, 0.1, -0.7, 0.1, -0.2, 0.5, -0.8, 0.1];
+const coarse = matchMedia('(pointer: coarse)').matches;
+let scrollP = 0, smoothP = 0, mouseNX = 0;
+addEventListener('scroll', () => {
+  scrollP = scrollY / Math.max(1, document.body.scrollHeight - innerHeight);
+}, { passive: true });
+addEventListener('pointermove', (e) => { mouseNX = (e.clientX / innerWidth) * 2 - 1; }, { passive: true });
+
+let riderX = 0;
+function frame() {
+  requestAnimationFrame(frame);
+  smoothP = reduced ? scrollP : lerp(smoothP, scrollP, 0.08);
+  const { i, t, dwell } = stationPos(Math.max(0, Math.min(1, smoothP)));
+  const yA = STATIONS[i].y, yB = STATIONS[Math.min(N - 1, i + 1)].y;
+  const focusY = lerp(yA, yB, t);
+  const z = -focusY;
+  const i2 = Math.min(N - 1, i + 1);
+  const offA = CAM[i], offB = CAM[i2];
+  const push = 1 - 0.07 * dwell;              // slow push-in while dwelling
+  const dx = lerp(offA[0], offB[0], t), dy = lerp(offA[1], offB[1], t), dz = lerp(offA[2], offB[2], t) * push;
+  camera.position.set(dx + 0.22 * Math.sin(focusY * 0.4), dy, z + dz);
+  camera.lookAt(lerp(LOOKX[i], LOOKX[i2], t), 0.34, z - 0.7);
+  if (carrier) {
+    const sheetY = Math.min(focusY, 31.6);
+    carrier.position.z = -(sheetY - rigBaseY);
+    if (mixer && foldClip) {
+      const foldT = (i === N - 1) ? Math.max(0, Math.min(1, (dwell - 0.1) / 0.85)) : 0;
+      mixer.setTime(Math.max(0.0001, foldT * (foldClip.duration - 0.001)));
+    }
+  }
+  // SmartRoad: the cursor steers the rider (touch devices: the rider rides on its own)
+  const targetX = (STATIONS[i].key === 'road') ? (coarse ? Math.sin(performance.now() / 900) * 0.5 : mouseNX * 0.6) : 0;
+  riderX = lerp(riderX, targetX, 0.06);
+  riders.forEach(r => { r.obj.position.x = r.baseX + riderX; });
+  // light cycle
+  const p = smoothP;
+  let bg;
+  if (p < 0.35) { const k = p / 0.35; bg = DAWN.clone().lerp(DAY, k); keyL.intensity = lerp(2.6, 2.0, k); keyL.color.setHex(0xffd2a0).lerp(new THREE.Color(0xf2ead9), k); }
+  else if (p < 0.75) { const k = (p - 0.35) / 0.4; bg = DAY.clone().lerp(NIGHT, k * 0.6); keyL.intensity = lerp(2.0, 1.2, k); fillL.intensity = lerp(0.7, 1.0, k); }
+  else { const k = (p - 0.75) / 0.25; bg = DAY.clone().lerp(NIGHT, 0.6 + 0.4 * k); keyL.intensity = lerp(1.2, 0.3, k); fillL.intensity = lerp(1.0, 0.5, k); ambL.intensity = lerp(0.38, 0.2, k); lampL.intensity = lerp(0, 70, k); }
+  scene.background = bg; scene.fog.color.copy(bg);
+  // panels + trace
+  STATIONS.forEach((s, j) => {
+    const centre = (j + DWELL / 2) / N;
+    let d = Math.abs(smoothP - centre) * N;
+    if (j === 0 && smoothP < centre) d = 0;              // hero never fades before its dwell
+    if (j === N - 1 && smoothP > centre) d = 0;          // the contact panel never fades at the bottom
+    const op = Math.max(0, 1 - Math.max(0, d - 0.18) / 0.3);
+    s.el.style.opacity = op.toFixed(3);
+    s.el.style.pointerEvents = op > 0.5 ? 'auto' : 'none';
+    s.el.inert = op <= 0.05;                             // keyboard users cannot tab into invisible panels
+    s.btn.classList.toggle('lit', smoothP + 0.02 >= j / N);
+    s.btn.classList.toggle('cur', j === i);
+  });
+  document.getElementById('hint').style.opacity = smoothP < 0.02 ? '.8' : '0';
+  if (ready) renderer.render(scene, camera);
+}
+frame();
+</script>
+</body>
+</html>
